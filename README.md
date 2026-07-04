@@ -37,6 +37,7 @@ curl -u admin:password -X POST http://localhost:8080/api/books \
 - Docker
 
 ### Steps
+- Open Docker Desktop
 ```bash
 docker pull elvisfeng/library-management:latest
 docker run -p 8080:8080 elvisfeng/library-management:latest
