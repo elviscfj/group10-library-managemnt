@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -77,6 +78,19 @@ class BookControllerTest {
         mockMvc.perform(put("/api/books/99999")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"X\",\"author\":\"Y\",\"available\":true}"))
+               .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteReturns204() throws Exception {
+        long id = createBook("ToDelete");
+        mockMvc.perform(delete("/api/books/" + id))
+               .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteUnknownReturns404() throws Exception {
+        mockMvc.perform(delete("/api/books/99999"))
                .andExpect(status().isNotFound());
     }
 }
