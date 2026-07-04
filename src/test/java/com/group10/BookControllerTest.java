@@ -1,5 +1,6 @@
 package com.group10;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -9,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,6 +20,16 @@ class BookControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    private long createBook(String title) throws Exception {
+        String body = mockMvc.perform(post("/api/books")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"" + title + "\",\"author\":\"A\",\"available\":true}"))
+               .andExpect(status().isCreated())
+               .andReturn().getResponse().getContentAsString();
+        Number id = JsonPath.read(body, "$.id");
+        return id.longValue();
+    }
 
     @Test
     void getAllReturnsBooks() throws Exception {
@@ -48,5 +60,23 @@ class BookControllerTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"\",\"author\":\"Nobody\"}"))
                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateReturns200() throws Exception {
+        long id = createBook("Temp");
+        mockMvc.perform(put("/api/books/" + id)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"Temp Updated\",\"author\":\"A\",\"available\":false}"))
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.title").value("Temp Updated"));
+    }
+
+    @Test
+    void updateUnknownReturns404() throws Exception {
+        mockMvc.perform(put("/api/books/99999")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"X\",\"author\":\"Y\",\"available\":true}"))
+               .andExpect(status().isNotFound());
     }
 }
