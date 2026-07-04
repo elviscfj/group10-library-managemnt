@@ -1,62 +1,45 @@
 # Library Management System
 
-A RESTful API for managing a library's book catalogue. It supports creating, retrieving, updating, and deleting book records. Read operations are public, while write operations (create, update, delete) require authentication.
+A Spring Boot library management system with a REST API and a simple web UI
+for managing a book catalogue (create, retrieve, update, delete).
 
-## Tech Stack
-
-- **Java 21**
-- **Spring Boot 3.5.16** (Spring Web)
-- **Maven** (via the `./mvnw` wrapper)
-- **JUnit 5** + Spring MockMvc for testing
-
-## Getting Started
+## Run Locally
 
 ### Prerequisites
 - JDK 21 or newer
 
-### Run the application
+### Steps
 ```bash
+git clone https://github.com/elviscfj/group10-library-managemnt.git
+cd group10-library-managemnt
 ./mvnw spring-boot:run
 ```
-The API starts on <http://localhost:8080>.
+Then open **<http://localhost:8080>** in your browser for the **web UI**
+(list, add, toggle availability, and delete books).
 
-### Run the tests
+The REST API lives under `/api/books`. Read endpoints (`GET`) are public;
+write endpoints (`POST`/`PUT`/`DELETE`) require HTTP Basic authentication —
+username `admin`, password `password`.
+
 ```bash
-./mvnw test
-```
-
-### Build a runnable JAR
-```bash
-./mvnw clean package
-java -jar target/library-management-0.0.1-SNAPSHOT.jar
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description | Auth |
-|---|---|---|---|
-| GET | `/` | Service health / info | Public |
-| GET | `/api/books` | Retrieve all books | Public |
-| POST | `/api/books` | Create a new book | Required |
-| PUT | `/api/books/{id}` | Update a book | Required |
-| DELETE | `/api/books/{id}` | Delete a book | Required |
-
-Example:
-```bash
+# public read
 curl http://localhost:8080/api/books
+
+# authenticated write
+curl -u admin:password -X POST http://localhost:8080/api/books \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Clean Code","author":"Robert C. Martin","available":true}'
 ```
 
-## Project Structure
+## Run with Docker (pull from Docker Hub)
+
+### Prerequisites
+- Docker
+
+### Steps
+```bash
+docker pull elvisfeng/library-management:latest
+docker run -p 8080:8080 elvisfeng/library-management:latest
 ```
-src/
-├── main/
-│   ├── java/com/group10/
-│   │   ├── Application.java        # Spring Boot entry point
-│   │   └── HomeController.java     # REST endpoints
-│   └── resources/
-│       └── application.properties
-└── test/
-    └── java/com/group10/
-        ├── ApplicationTests.java
-        └── HomeControllerTest.java
-```
+Then open **<http://localhost:8080>** for the web UI.
+

@@ -22,7 +22,8 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/", "/api/books", "/api/books/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico",
+                        "/api/health", "/api/books", "/api/books/**").permitAll()
                 .anyRequest().authenticated())
             .httpBasic(Customizer.withDefaults());
         return http.build();
