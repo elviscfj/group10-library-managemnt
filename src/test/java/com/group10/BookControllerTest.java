@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,6 +25,7 @@ class BookControllerTest {
 
     private long createBook(String title) throws Exception {
         String body = mockMvc.perform(post("/api/books")
+                    .with(httpBasic("admin", "password"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"" + title + "\",\"author\":\"A\",\"available\":true}"))
                .andExpect(status().isCreated())
@@ -31,6 +33,8 @@ class BookControllerTest {
         Number id = JsonPath.read(body, "$.id");
         return id.longValue();
     }
+
+    // ---- Retrieve (public) ----
 
     @Test
     void getAllReturnsBooks() throws Exception {
@@ -45,9 +49,12 @@ class BookControllerTest {
                .andExpect(status().isNotFound());
     }
 
+    // ---- Create (auth required) ----
+
     @Test
     void createReturns201() throws Exception {
         mockMvc.perform(post("/api/books")
+                    .with(httpBasic("admin", "password"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"Refactoring\",\"author\":\"Martin Fowler\",\"available\":true}"))
                .andExpect(status().isCreated())
@@ -58,15 +65,27 @@ class BookControllerTest {
     @Test
     void createWithBlankTitleReturns400() throws Exception {
         mockMvc.perform(post("/api/books")
+                    .with(httpBasic("admin", "password"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"\",\"author\":\"Nobody\"}"))
                .andExpect(status().isBadRequest());
     }
 
     @Test
+    void createWithoutAuthReturns401() throws Exception {
+        mockMvc.perform(post("/api/books")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"NoAuth\",\"author\":\"A\",\"available\":true}"))
+               .andExpect(status().isUnauthorized());
+    }
+
+    // ---- Update (auth required) ----
+
+    @Test
     void updateReturns200() throws Exception {
         long id = createBook("Temp");
         mockMvc.perform(put("/api/books/" + id)
+                    .with(httpBasic("admin", "password"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"Temp Updated\",\"author\":\"A\",\"available\":false}"))
                .andExpect(status().isOk())
@@ -76,21 +95,32 @@ class BookControllerTest {
     @Test
     void updateUnknownReturns404() throws Exception {
         mockMvc.perform(put("/api/books/99999")
+                    .with(httpBasic("admin", "password"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"title\":\"X\",\"author\":\"Y\",\"available\":true}"))
                .andExpect(status().isNotFound());
     }
 
+    // ---- Delete (auth required) ----
+
     @Test
     void deleteReturns204() throws Exception {
         long id = createBook("ToDelete");
-        mockMvc.perform(delete("/api/books/" + id))
+        mockMvc.perform(delete("/api/books/" + id)
+                    .with(httpBasic("admin", "password")))
                .andExpect(status().isNoContent());
     }
 
     @Test
     void deleteUnknownReturns404() throws Exception {
-        mockMvc.perform(delete("/api/books/99999"))
+        mockMvc.perform(delete("/api/books/99999")
+                    .with(httpBasic("admin", "password")))
                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteWithoutAuthReturns401() throws Exception {
+        mockMvc.perform(delete("/api/books/1"))
+               .andExpect(status().isUnauthorized());
     }
 }
