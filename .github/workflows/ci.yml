@@ -110,7 +110,7 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build and push image (tags: latest + commit SHA)
+      - name: Build and push image (latest + commit SHA tags)
         uses: docker/build-push-action@v6
         with:
           context: .
