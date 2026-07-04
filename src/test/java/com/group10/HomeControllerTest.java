@@ -18,13 +18,18 @@ class HomeControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void homeReturnsOk() throws Exception {
-        mockMvc.perform(get("/")).andExpect(status().isOk());
+    void healthReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/health")).andExpect(status().isOk());
     }
 
     @Test
-    void homeReturnsStatusField() throws Exception {
-        mockMvc.perform(get("/"))
+    void healthReturnsStatusField() throws Exception {
+        mockMvc.perform(get("/api/health"))
                .andExpect(jsonPath("$.status").value("ok"));
+    }
+
+    @Test
+    void rootServesFrontendPage() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().isOk());
     }
 }

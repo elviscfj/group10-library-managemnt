@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Library Management</title>
+<style>
+  :root { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #f4f5f7; color: #1a1a2e; }
+  header { background: #1a1a2e; color: #fff; padding: 1rem 1.5rem; }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  main { max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+          padding: 1.25rem; margin-bottom: 1.5rem; }
+  h2 { font-size: 1rem; margin: 0 0 1rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .6rem .5rem; border-bottom: 1px solid #eee; font-size: .9rem; }
+  th { color: #666; font-weight: 600; }
+  .badge { padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; }
+  .yes { background: #e3fcef; color: #006644; }
+  .no { background: #ffebe6; color: #bf2600; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  input[type=text] { padding: .5rem; border: 1px solid #ccc; border-radius: 6px; }
+  button { padding: .45rem .8rem; border: 0; border-radius: 6px; cursor: pointer; font-size: .85rem; }
+  .primary { background: #0052cc; color: #fff; }
+  .danger { background: #ffebe6; color: #bf2600; }
+  .ghost { background: #f0f0f0; }
+  .muted { color: #888; font-size: .8rem; }
+</style>
+</head>
+<body>
+<header><h1>&#128218; Library Management</h1></header>
+<main>
+  <div class="card">
+    <h2>Add a book</h2>
+    <form id="addForm">
+      <input type="text" id="title" placeholder="Title" required>
+      <input type="text" id="author" placeholder="Author" required>
+      <label class="muted"><input type="checkbox" id="available" checked> Available</label>
+      <button type="submit" class="primary">Add</button>
+    </form>
+    <p class="muted" id="msg"></p>
+  </div>
+  <div class="card">
+    <h2>Catalogue</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Title</th><th>Author</th><th>Status</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+  // Demo credential for write operations (matches SecurityConfig in-memory user).
+  const AUTH = 'Basic ' + btoa('admin:password');
+
+  async function loadBooks() {
+    const res = await fetch('/api/books');
+    const books = await res.json();
+    const rows = document.getElementById('rows');
+    rows.innerHTML = '';
+    books.forEach(function (b) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + b.id + '</td>' +
+        '<td>' + esc(b.title) + '</td>' +
+        '<td>' + esc(b.author) + '</td>' +
+        '<td><span class="badge ' + (b.available ? 'yes' : 'no') + '">' +
+          (b.available ? 'Available' : 'Borrowed') + '</span></td>' +
+        '<td><button class="ghost" data-act="toggle">Toggle</button> ' +
+          '<button class="danger" data-act="delete">Delete</button></td>';
+      tr.querySelector('[data-act=toggle]').onclick = function () { toggle(b); };
+      tr.querySelector('[data-act=delete]').onclick = function () { removeBook(b.id); };
+      rows.appendChild(tr);
+    });
+  }
+
+  async function addBook(e) {
+    e.preventDefault();
+    const body = {
+      title: document.getElementById('title').value,
+      author: document.getElementById('author').value,
+      available: document.getElementById('available').checked
+    };
+    const res = await fetch('/api/books', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': AUTH },
+      body: JSON.stringify(body)
+    });
+    document.getElementById('msg').textContent = res.ok ? 'Added.' : 'Error: ' + res.status;
+    document.getElementById('addForm').reset();
+    document.getElementById('available').checked = true;
+    loadBooks();
+  }
+
+  async function removeBook(id) {
+    await fetch('/api/books/' + id, { method: 'DELETE', headers: { 'Authorization': AUTH } });
+    loadBooks();
+  }
+
+  async function toggle(b) {
+    await fetch('/api/books/' + b.id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': AUTH },
+      body: JSON.stringify({ title: b.title, author: b.author, available: !b.available })
+    });
+    loadBooks();
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  document.getElementById('addForm').addEventListener('submit', addBook);
+  loadBooks();
+</script>
+</body>
+</html>
