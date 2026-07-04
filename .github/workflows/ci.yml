@@ -7,68 +7,88 @@ on:
     branches: [ main ]
 
 jobs:
-  build-test:
-    name: Build, Test & Lint
+  # ===== Stage: build (A5) =====
+  build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-
-      - name: Build
+      - name: Package application
         run: mvn -B clean package -DskipTests
-
-      - name: Test
-        run: mvn -B test
-
-      - name: Lint (Checkstyle)
-        run: mvn -B checkstyle:check
-
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-jar
           path: target/*.jar
 
-  performance:
-    name: Performance (JMeter)
-    needs: build-test
+  # ===== Stage: test (A5 - min 3 tests) =====
+  test:
+    name: Test
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+      - name: Run unit/integration tests
+        run: mvn -B test
 
+  # ===== Stage: lint (A5 - Checkstyle) =====
+  lint:
+    name: Lint (Checkstyle)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Checkstyle
+        run: mvn -B checkstyle:check
+
+  # ===== Performance testing with JMeter (A6) =====
+  performance:
+    name: Performance (JMeter)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Download JAR artifact
         uses: actions/download-artifact@v4
         with:
           name: app-jar
           path: target
-
       - name: Start application
         run: |
           nohup java -jar target/*.jar > app.log 2>&1 &
           echo "Waiting for the app to become healthy..."
           for i in $(seq 1 30); do
-            curl -sf http://localhost:8080/ && break || sleep 2
+            curl -sf http://localhost:8080/api/health && break || sleep 2
           done
-
       - name: Run JMeter test plan
         run: |
           docker run --rm --network host \
             -v ${{ github.workspace }}:/work -w /work \
             justb4/jmeter:5.5 \
             -n -t perf/library-test.jmx -l perf/results.jtl -e -o perf/report
-
       - name: Upload JMeter HTML report
         if: always()
         uses: actions/upload-artifact@v4
@@ -76,23 +96,21 @@ jobs:
           name: jmeter-report
           path: perf/report
 
+  # ===== Build & push Docker image (A7) =====
   docker:
     name: Docker Build & Push
-    needs: build-test
+    needs: [ test, lint ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push image
+      - name: Build and push image (tags: latest + commit SHA)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -101,39 +119,66 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/library-management:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/library-management:${{ github.sha }}
 
+  # ===== Stage: deploy - run the container (A5) =====
+  deploy:
+    name: Deploy (run container)
+    needs: docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Pull the image
+        run: docker pull ${{ secrets.DOCKERHUB_USERNAME }}/library-management:${{ github.sha }}
+      - name: Run the container
+        run: |
+          docker run -d --name library-management -p 8080:8080 \
+            ${{ secrets.DOCKERHUB_USERNAME }}/library-management:${{ github.sha }}
+      - name: Health check the deployed container
+        run: |
+          echo "Waiting for the deployed container to become healthy..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/api/health; then
+              echo ""; echo "Deployment healthy."; exit 0
+            fi
+            sleep 2
+          done
+          echo "Deployment did not become healthy" >&2
+          docker logs library-management
+          exit 1
+      - name: Stop the container
+        if: always()
+        run: docker rm -f library-management || true
+
+  # ===== Jira integration - commits update the board (A3/A4) =====
   jira:
     name: Update Jira issue
-    needs: build-test
+    needs: [ test, lint ]
     runs-on: ubuntu-latest
-    # Only on real pushes to main (not PR events)
     if: github.event_name == 'push'
-    # Non-blocking: won't fail the pipeline if secrets/issue key are absent
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-
       - name: Jira login
         uses: atlassian/gajira-login@v3
         env:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
           JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-
       - name: Find issue key in commit message
         id: key
         uses: atlassian/gajira-find-issue-key@v3
         with:
           from: commits
-
       - name: Comment build status on the issue
         uses: atlassian/gajira-comment@v3
         with:
           issue: ${{ steps.key.outputs.issue }}
           comment: 'Built & tested by GitHub Actions run #${{ github.run_number }} (commit ${{ github.sha }})'
-
-      # Move the issue to Done only when the commit message contains "#done"
       - name: Transition issue to Done
         if: contains(github.event.head_commit.message, '#done')
         uses: atlassian/gajira-transition@v3
