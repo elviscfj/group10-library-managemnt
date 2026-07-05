@@ -28,6 +28,7 @@ public class BookController {
         return repository.findAll();
     }
 
+    // search book with author name
     @GetMapping("/search")
     public List<Book> search(@RequestParam String q) {
         return repository.search(q);
