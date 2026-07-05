@@ -37,6 +37,18 @@ public class BookRepository {
         return book;
     }
 
+    public List<Book> search(String query) {
+        String needle = query.toLowerCase();
+        List<Book> results = new ArrayList<>();
+        for (Book book : store.values()) {
+            if (book.getTitle().toLowerCase().contains(needle)
+                    || book.getAuthor().toLowerCase().contains(needle)) {
+                results.add(book);
+            }
+        }
+        return results;
+    }
+
     public boolean existsById(Long id) {
         return store.containsKey(id);
     }

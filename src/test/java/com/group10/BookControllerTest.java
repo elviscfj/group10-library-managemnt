@@ -49,6 +49,20 @@ class BookControllerTest {
                .andExpect(status().isNotFound());
     }
 
+    @Test
+    void searchByTitleFindsMatch() throws Exception {
+        mockMvc.perform(get("/api/books/search").param("q", "clean"))
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$[0].title").value("Clean Code"));
+    }
+
+    @Test
+    void searchByAuthorFindsMatch() throws Exception {
+        mockMvc.perform(get("/api/books/search").param("q", "hunt"))
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$[0].author").value("Hunt & Thomas"));
+    }
+
     // ---- Create (auth required) ----
 
     @Test
