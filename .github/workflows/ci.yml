@@ -179,7 +179,21 @@ jobs:
         with:
           issue: ${{ steps.key.outputs.issue }}
           comment: 'Built & tested by GitHub Actions run #${{ github.run_number }} (commit ${{ github.sha }})'
-      - name: Transition issue to Done
+      # Move the issue based on a status keyword in the commit message:
+      #   #in-progress -> In Progress · #in-review -> In Review · #done -> Done
+      - name: Transition to In Progress
+        if: contains(github.event.head_commit.message, '#in-progress')
+        uses: atlassian/gajira-transition@v3
+        with:
+          issue: ${{ steps.key.outputs.issue }}
+          transition: "In Progress"
+      - name: Transition to In Review
+        if: contains(github.event.head_commit.message, '#in-review')
+        uses: atlassian/gajira-transition@v3
+        with:
+          issue: ${{ steps.key.outputs.issue }}
+          transition: "In Review"
+      - name: Transition to Done
         if: contains(github.event.head_commit.message, '#done')
         uses: atlassian/gajira-transition@v3
         with:
